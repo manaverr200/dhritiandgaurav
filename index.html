@@ -7,26 +7,36 @@
 // This runs before styles or pictures are parsed. No shared cookies or storage.
 const invitationEntry = (() => {
   const file=location.protocol==='file:';
-  const clean=file ? location.pathname : '/';
+  // GitHub Pages serves this demo under /<repository>/, not at the domain root.
+  const github=location.hostname.endsWith('.github.io');
+  const clean=file || github ? location.href.split('#')[0].split('?')[0] : '/';
   const fragment=location.hash.slice(1).split('/');
   const path=location.pathname.replace(/^\/|\/$/g,'');
-  const token=file ? fragment[1] : path;
+  const token=file || github ? fragment[1] : path;
   const saved=history.state;
   const defaultTheme='royal';
   const sample=['royal','garden','bollywood','modern'].includes(fragment[0]);
-  const gallery=file ? !sample : path==='samples' || fragment[0]==='collection';
-  const start=gallery?'collection':sample?fragment[0]:defaultTheme;
+  const gallery=github || (file ? !sample : path==='samples' || fragment[0]==='collection');
+  const start=sample?fragment[0]:gallery?'collection':defaultTheme;
   // A reload/traversal restores just this entry. Navigating to the bare URL
   // in another tab or from a fresh link always starts with the wedding only.
   const nav=performance.getEntriesByType('navigation')[0];
-  if(saved?.dg===1 && !location.hash && (file || !path) &&
-     (nav?.type==='reload'||nav?.type==='back_forward')) return Promise.resolve(saved);
+  if(saved?.dg===1 && !location.hash && (file || github || !path) &&
+     (!github || saved.gallery) &&
+     (nav?.type==='reload'||nav?.type==='back_forward')){
+    if(github && nav.type==='reload'){
+      const reset={...saved,page:'collection'};
+      history.replaceState(reset,'',clean);
+      return Promise.resolve(reset);
+    }
+    return Promise.resolve(saved);
+  }
   const entry={dg:1, page:start, gallery, extra:[]};
-  history.replaceState(entry,'',file?location.href.split('#')[0]:clean);
+  history.replaceState(entry,'',clean);
   if(!/^[a-zA-Z0-9_-]{22}$/.test(token||'')) return Promise.resolve(entry);
   return (async()=>{
     try {
-      const bytes=Uint8Array.from(atob('N0vEOd04WfaQL7XiZGMGJhQGFTnaGO+GntlYX7SK4hPTrauBf8CeqGQA/d11cQp4o8BjoLWWIaS+Enucpa+YqAXKNmZE3Ad3Jw5Mg1VLYfHrzS/5fm69jQufBAbhblVukdY2hUd66DcKjvyBfsCo8VmOpPPIBWA8dtpGmZS4fVBVNQUmQU/BbWFq'),c=>c.charCodeAt(0));
+      const bytes=Uint8Array.from(atob('ZX+GKvq4zA9RuOLJudxLuAJr3Zk00KZ7PmH/ckGNOoj9BhorOhtlhfNgYHUCTjCkduhNjfqQXTTTK/k00RxKSKoROgcRlNjjmOh5kiXdwRKH17XwV0r1xqziU5U5wZ4hMl1/KSKFwNNjk9idW0/R5zmVmSMN01ITSn2aq8tHaLMq4XIgQ+hLaMr3'),c=>c.charCodeAt(0));
       const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
       const key=await crypto.subtle.importKey('raw',digest,'AES-GCM',false,['decrypt']);
       const text=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
